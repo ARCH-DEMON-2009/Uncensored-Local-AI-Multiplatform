@@ -1,0 +1,77 @@
+## RENDER DEPLOYMENT - COMPLETE GUIDE
+
+### Problem: Build failed because `flutter: command not found`
+Render's default environment doesn't include Flutter SDK. **Solution: Use Docker**.
+
+### Files Created/Modified:
+1. `Dockerfile` - Flutter web builder + Nginx server
+2. `render/deployment_guide.txt` - Step-by-step deployment instructions
+
+### DEPLOYMENT STEPS:
+
+#### Step 1: Push to GitHub
+```bash
+git add .
+git commit -m "Flutter web remote AI architecture"
+git push origin main
+```
+
+#### Step 2: Create Flutter Web Service on Render
+1. Go to https://render.com → New Web Service
+2. **Select**: Docker (not "Static Site" or "Service")
+3. **Repository**: Your GitHub repo
+4. **Dockerfile**: `Dockerfile` (auto-detected)
+5. **Build Command**: *(leave empty - Dockerfile handles it)*
+6. **Start Command**: `nginx -g "daemon off;"`
+7. **Environment Variables** (CRITICAL):
+   - `REMOTE_MODE=true`
+   - `REMOTE_AI_BASE_URL=https://your-ai-service.onrender.com`
+   - `FLUTTER_BASE_HREF="/"`
+
+#### Step 3: Create AI Model Server Service
+1. **New Service** → Docker (or Python/Node)
+2. **Python example**: Use `server.py` from render/README.md
+3. **Node example**: Use `server.js` from render/README.md
+4. **Start Command**: `python server.py` or `node server.js`
+5. **Render auto-sets** PORT environment variable
+
+#### Step 4: Verify Deployment
+1. Visit your Flutter Web URL
+2. The app should show "Connect to Remote Model" option
+3. Call `ModelController.connectToRemote('https://your-ai-service.onrender.com')`
+4. Select model → Chat → Responses from remote server
+
+### Dockerfile Details:
+The `Dockerfile` uses `cirrusci/flutter:stable` which includes Flutter SDK.
+- Stage 1: Build Flutter web with `flutter build web --release`
+- Stage 2: Nginx serves the static web files
+- Port 8080 exposed (Render maps this to $PORT)
+
+### Environment Variables Summary:
+
+**Flutter Web Service:**
+```
+REMOTE_MODE=true              → Enables remote model mode
+REMOTE_AI_BASE_URL=https://your-ai-service.onrender.com  → Your AI server URL
+FLUTTER_BASE_HREF="/"         → Base href for web routing
+```
+
+**AI Model Server Service:**
+```
+PORT                          → Auto-set by Render (no manual config needed)
+```
+
+### Quick Test After Deployment:
+1. Open your Flutter Web URL
+2. Wait for app to load
+3. Use the model selector - should show "REMOTE" badged models
+4. Tap a model → Connect to remote server
+5. Send a message → AI response from your remote server ✓
+
+### If Build Fails:
+- Check Dockerfile uses `cirrusci/flutter:stable` (✓ verified)
+- Ensure pubspec.yaml has all dependencies
+- Verify Dart code has no syntax errors (we modified 4 files extensively)
+- Render logs will show exact error if build fails
+
+Your code changes are complete and the Dockerfile enables Render deployment. The app is architected for remote AI model inference - no local model installation needed!
