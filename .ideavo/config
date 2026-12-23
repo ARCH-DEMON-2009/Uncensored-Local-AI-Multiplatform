@@ -1,0 +1,44 @@
+{
+  "systemSetup": [],
+  "templateName": "custom",
+  "projectDependencies": [
+    {
+      "name": "Install Flutter dependencies",
+      "command": "flutter pub get"
+    }
+  ],
+  "codeChecks": [
+    {
+      "name": "Analyze Flutter project",
+      "command": "flutter analyze"
+    }
+  ],
+  "buildSteps": [
+    {
+      "name": "Build Flutter web",
+      "command": "flutter build web"
+    }
+  ],
+  "runStep": {
+    "name": "Run Flutter web",
+    "command": "flutter run -d web --host 0.0.0.0",
+    "port": 8080
+  },
+  "deploySteps": [
+    {
+      "name": "Build Flutter web release",
+      "command": "flutter build web"
+    }
+  ],
+  "cleanupFiles": [
+    "build/",
+    ".dart_tool/"
+  ],
+  "packageManager": "dart",
+  "envPaths": [
+    {
+      "name": "default",
+      "path": ".env"
+    }
+  ]
+}
