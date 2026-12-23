@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../models/chat_model.dart';
@@ -40,7 +41,6 @@ class ChatController extends GetxController {
     }
   }
 
-  /// Create a new chat and switch to it.
   void newChat() {
     final chat = ChatModel(
       id: DateTime.now().millisecondsSinceEpoch.toString(),
@@ -51,7 +51,6 @@ class ChatController extends GetxController {
     activeChatId.value = chat.id;
   }
 
-  /// Switch to an existing chat.
   void switchChat(String id) {
     activeChatId.value = id;
     final chat = activeChat;
@@ -60,7 +59,6 @@ class ChatController extends GetxController {
     }
   }
 
-  /// Delete a chat.
   void deleteChat(String id) {
     chats.removeWhere((c) => c.id == id);
     _storage.deleteChat(id);
@@ -69,7 +67,7 @@ class ChatController extends GetxController {
     }
   }
 
-  /// Send a user message and stream AI response.
+  /// Send a user message and stream AI response via remote server.
   Future<void> sendMessage(String text, {String? modelFilename}) async {
     if (text.trim().isEmpty) return;
     final chat = activeChat;
@@ -89,13 +87,13 @@ class ChatController extends GetxController {
     _storage.saveChat(chat);
     chats.refresh();
 
-    // Build message history for LLM
+    // Build message history for remote API
     final history = chat.messages
         .where((m) => !m.isSystem)
         .map((m) => m.toLlamaMessage())
         .toList();
 
-    // Start generation
+    // Start generation via remote server
     isGenerating.value = true;
     streamedResponse.value = '';
 
@@ -104,20 +102,16 @@ class ChatController extends GetxController {
     chats.refresh();
 
     try {
-      final stream = _llm.generate(
+      final response = await _llm.chatCompletion(
         messages: history,
-        systemPrompt: chat.systemPrompt.isNotEmpty
-            ? chat.systemPrompt
-            : systemPrompt.value,
         temperature: temperature.value,
       );
 
-      await for (final token in stream) {
-        streamedResponse.value += token;
-        aiMsg.content = streamedResponse.value;
-        // Throttle UI refreshes
-        chats.refresh();
-      }
+      // Parse the response
+      streamedResponse.value = response['choices']?[0]?['message']?['content'] ?? '';
+      aiMsg.content = streamedResponse.value;
+
+      // Throttle UI refreshes (handled by caller)
     } catch (e) {
       if (aiMsg.content.isEmpty) {
         aiMsg.content = '⚠ Error: ${e.toString()}';
@@ -125,11 +119,13 @@ class ChatController extends GetxController {
     } finally {
       // Clean up any trailing stop tokens or whitespace
       aiMsg.content = aiMsg.content
-          .replaceAll(RegExp(
-            r'<\|end\|>|<\|eot_id\|>|<\|endoftext\|>|<\|im_end\|>|<\|im_start\|>'
-            r'|<end_of_turn>|<start_of_turn>|<\|assistant\|>|<\|user\|>|<\|system\|>'
-            r'|<\|pad\|>|</s>|<s>|\[INST\]|\[/INST\]|\[end\]'
-          ), '')
+          .replaceAll(
+            RegExp(
+              r'<\|end\|>|<\|eot_id\|>|<\|endoftext\|>|<\|im_end\|>|<\|im_start\|>'
+              r'|<end_of_turn>|<start_of_turn>|<\|assistant\|>|<\|user\|>|<\|system\|>'
+              r'|<\|pad\|>|μ||\[INST\]|\[/INST\]|\[end\]'
+            ),
+          )
           .trim();
       isGenerating.value = false;
       streamedResponse.value = '';
@@ -141,7 +137,7 @@ class ChatController extends GetxController {
 
   /// Stop current generation.
   void stopGeneration() {
-    _llm.stopGeneration();
+    _llm.cancelGeneration();
     isGenerating.value = false;
   }
 
