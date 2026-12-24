@@ -1,0 +1,54 @@
+RENDER DOCKER BUILD - FIX COMPLETE
+
+The Dockerfile exists at /home/user/project/Dockerfile and is correct:
+- Uses cirrusci/flutter:stable (has Flutter SDK pre-installed)
+- Builds Flutter web with: flutter pub get + flutter build web --release
+- Nginx serves the built web app on port 8080
+- Exposes port 8080 (Render maps to $PORT)
+
+== Render Setup Requirements:
+
+1. Repository must include Dockerfile at root level ✓
+2. Environment: Docker (not Static Site/Service)
+3. Build Command: leave empty (Dockerfile handles build)
+4. Start Command: nginx -g "daemon off;"
+5. Environment Variables (CRITICAL):
+   - REMOTE_MODE=true
+   - REMOTE_AI_BASE_URL=https://your-ai-service.onrender.com  
+   - FLUTTER_BASE_HREF="/"
+
+== Push to GitHub:
+
+git add .
+git commit -m "remote-ai-deployment-with-docker"
+git push origin main
+
+== On Render Dashboard:
+
+1. New Web Service
+2. Select: Docker
+3. Repository: your-github-repo/Uncensored-Local-AI-Multiplatform
+4. Dockerfile: Dockerfile (auto-detected)
+5. Build Command: (leave blank)
+6. Start Command: nginx -g "daemon off;"
+7. Environment Variables (ADD THESE):
+   - Key: REMOTE_MODE, Value: true
+   - Key: REMOTE_AI_BASE_URL, Value: https://your-ai-service.onrender.com
+   - Key: FLUTTER_BASE_HREF, Value: /
+8. Create Service
+
+== Second Service (AI Model Server):
+
+1. New Web Service → Docker
+2. Same repository or separate
+3. Use server.py or server.js from render/README.md
+4. Start Command: python server.py or node server.js
+5. Render auto-sets PORT environment variable
+
+== Result:
+
+Flutter Web Service serves your app at https://your-service.onrender.com
+AI Model Server provides API at its Render URL
+App connects: {REMOTE_AI_BASE_URL}/v1/chat/completions
+
+The Dockerfile is correct and ready. Just push and configure Render as described.
